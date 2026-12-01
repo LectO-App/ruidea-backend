@@ -9,8 +9,9 @@
     "lint": "eslint .",
     "test": "node --test",
     "db:migrate": "prisma migrate deploy",
+    "db:seed:staging": "node scripts/seed-staging.js",
     "copy:mongo": "node scripts/mongo-to-postgres.js",
-    "push-prod": "az acr build --file Dockerfile --registry ruidea --image ruidea --platform linux/amd64 ."
+    "push-prod": "bash scripts/deploy.sh"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
