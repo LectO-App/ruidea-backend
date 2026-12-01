@@ -9,6 +9,7 @@ require("dotenv/config");
 
 const logger = require("./functions/logger");
 const { clientIp } = require("./middlewares/client-ip");
+const { originMatcher } = require("./middlewares/cors-origins");
 const { documentUpload } = require("./middlewares/upload");
 const { getPrisma } = require("./db/prisma");
 const { scheduleStalePurge } = require("./functions/phoneUpload");
@@ -29,16 +30,13 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
 
 // CORS: explicit allowlist + credentials (cookies). Replaces origin:"*" (§4.1).
-const allowedOrigins = (process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
+const isAllowedOrigin = originMatcher(process.env.CORS_ORIGINS);
 
 app.use(
   cors({
     origin(origin, callback) {
       // Allow same-origin / server-to-server (no Origin header) and allowlisted origins.
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      if (!origin || isAllowedOrigin(origin)) return callback(null, true);
       return callback(new Error("Origen no permitido por CORS"));
     },
     credentials: true,
