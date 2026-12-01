@@ -103,18 +103,9 @@ In the Cloudflare dashboard, open the `ruidea` Pages project → Settings → Va
 - Also set it for **Production**: the production deployment also answers on `ruidea.pages.dev`, and that host uses staging. `pasaporte.dea.ong` ignores the variable.
 - Redeploy (or push to the PR) after you change it. A deployment keeps the variables it was built with.
 
-## Add the staging deploy job to CI
+## The staging deploy job
 
-The `deploy-staging` job is in `docs/staging-ci.patch`, because the bot that wrote it may not change workflow files. A person with the `workflows` permission adds it:
-
-```sh
-git apply docs/staging-ci.patch
-git rm docs/staging-ci.patch
-git add .github/workflows/ci.yml
-git commit -m "CI: deploy a chosen branch to staging by hand"
-```
-
-The patch adds a `branch` input to the manual run. It also makes the production deploy run on a manual run only when `branch` is empty. Pushes to master deploy to production as before.
+`deploy-staging` in `.github/workflows/ci.yml` runs only from the manual "Run workflow" button, with a `branch` set. A manual run with `branch` empty redeploys master to production, as before. Pushes to master deploy to production as before.
 
 ## Deploy a branch to staging
 
