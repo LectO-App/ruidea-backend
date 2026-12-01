@@ -92,7 +92,8 @@ const runSeed = (env, args = []) => {
 	fs.writeFileSync(path.join(dir, 'preload.js'), PRELOAD);
 	const logFile = path.join(dir, 'log');
 	fs.writeFileSync(logFile, '');
-	const { NODE_ENV, ...base } = process.env;
+	const base = { ...process.env };
+	delete base.NODE_ENV;
 	const result = spawnSync(process.execPath, ['-r', path.join(dir, 'preload.js'), path.join(__dirname, '..', 'scripts', 'seed-staging.js'), ...args], {
 		encoding: 'utf8',
 		cwd: dir,
