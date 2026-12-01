@@ -1,0 +1,107 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 64beaed..8731d3d 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -4,8 +4,14 @@ on:
+   push:
+     branches: [master, main]
+   pull_request:
+-  # Redeploy master by hand (for example after a failed deploy). The deploy job checks the branch.
++  # By hand: with no branch, redeploy master to production (for example after a failed deploy;
++  # the deploy job checks the branch). With a branch, deploy that branch to staging instead.
+   workflow_dispatch:
++    inputs:
++      branch:
++        description: "Branch to deploy to the staging container app (docs/STAGING.md). Leave empty to redeploy master to production."
++        required: false
++        default: ""
+ 
+ # Jobs get only what they need; the deploy job adds the OIDC token.
+ permissions:
+@@ -32,7 +38,7 @@ jobs:
+   # and pull requests can't deploy.
+   deploy:
+     needs: build
+-    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
++    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.branch == ''))
+     runs-on: ubuntu-latest
+     permissions:
+       contents: read
+@@ -52,3 +58,77 @@ jobs:
+       - run: az extension add --name containerapp --upgrade --only-show-errors
+       # Tag with the short commit, the same as the images deployed by hand.
+       - run: IMAGE_TAG="${GITHUB_SHA::7}" bash scripts/deploy.sh
++
++  # Deploys the chosen branch to the staging container app (docs/STAGING.md). Everything it uses
++  # comes from the 'staging' GitHub environment under STAGING_* names, so a missing value never
++  # falls back to a production one. If the environment is not configured, the deploy steps are
++  # skipped and the job passes.
++  deploy-staging:
++    if: github.event_name == 'workflow_dispatch' && inputs.branch != ''
++    runs-on: ubuntu-latest
++    environment: staging
++    permissions:
++      contents: read
++      id-token: write
++    concurrency:
++      group: deploy-staging
++      cancel-in-progress: false
++    timeout-minutes: 30
++    env:
++      STAGING_AZURE_CLIENT_ID: ${{ vars.STAGING_AZURE_CLIENT_ID }}
++      STAGING_AZURE_TENANT_ID: ${{ vars.STAGING_AZURE_TENANT_ID }}
++      STAGING_AZURE_SUBSCRIPTION_ID: ${{ vars.STAGING_AZURE_SUBSCRIPTION_ID }}
++      STAGING_ACR_NAME: ${{ vars.STAGING_ACR_NAME }}
++      STAGING_CONTAINER_APP: ${{ vars.STAGING_CONTAINER_APP }}
++      STAGING_RESOURCE_GROUP: ${{ vars.STAGING_RESOURCE_GROUP }}
++    steps:
++      - id: config
++        name: Check the staging environment
++        run: |
++          missing=""
++          for name in STAGING_AZURE_CLIENT_ID STAGING_AZURE_TENANT_ID STAGING_AZURE_SUBSCRIPTION_ID STAGING_ACR_NAME STAGING_CONTAINER_APP STAGING_RESOURCE_GROUP; do
++            [ -n "${!name}" ] || missing="$missing $name"
++          done
++          if [ -n "$missing" ]; then
++            echo "::notice::Staging deploy skipped: the 'staging' environment has no$missing (docs/STAGING.md)."
++            echo "ready=false" >> "$GITHUB_OUTPUT"
++            exit 0
++          fi
++          if [ "$STAGING_CONTAINER_APP" = "ruidea" ] || [ "$STAGING_RESOURCE_GROUP" = "rg-disfam-staging" ]; then
++            echo "::error::STAGING_CONTAINER_APP or STAGING_RESOURCE_GROUP names the production container app or its resource group."
++            exit 1
++          fi
++          echo "ready=true" >> "$GITHUB_OUTPUT"
++      - if: steps.config.outputs.ready == 'true'
++        uses: actions/checkout@v4
++        with:
++          ref: ${{ inputs.branch }}
++      - if: steps.config.outputs.ready == 'true'
++        uses: actions/setup-node@v4
++        with:
++          node-version: 22
++          cache: npm
++      - if: steps.config.outputs.ready == 'true'
++        run: npm ci
++      - if: steps.config.outputs.ready == 'true'
++        run: npm run lint
++      - if: steps.config.outputs.ready == 'true'
++        run: npm test
++        env:
++          JWT_SECRET: ci-test-secret-not-used-in-prod
++      - if: steps.config.outputs.ready == 'true'
++        uses: azure/login@v2
++        with:
++          client-id: ${{ vars.STAGING_AZURE_CLIENT_ID }}
++          tenant-id: ${{ vars.STAGING_AZURE_TENANT_ID }}
++          subscription-id: ${{ vars.STAGING_AZURE_SUBSCRIPTION_ID }}
++      - if: steps.config.outputs.ready == 'true'
++        run: az extension add --name containerapp --upgrade --only-show-errors
++      # A separate image name, so a staging build never shares a tag with a production image.
++      - if: steps.config.outputs.ready == 'true'
++        run: IMAGE_TAG="$(git rev-parse --short=7 HEAD)" bash scripts/deploy.sh
++        env:
++          ACR_NAME: ${{ vars.STAGING_ACR_NAME }}
++          IMAGE_NAME: ruidea-backend-staging
++          CONTAINER_APP: ${{ vars.STAGING_CONTAINER_APP }}
++          RESOURCE_GROUP: ${{ vars.STAGING_RESOURCE_GROUP }}
