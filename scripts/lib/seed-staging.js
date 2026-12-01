@@ -12,9 +12,27 @@ const VERIFIER_NOMBRE = 'Verificador de prueba (staging)';
 const DNI_LETTERS = 'TRWAGMYFPDXBNJZSQVHLCKE';
 const syntheticDni = n => String(n).padStart(8, '0') + DNI_LETTERS[n % 23];
 
+// The production Postgres server (database ruidea). --force only skips the empty-tables check,
+// so this host check is what stops a laptop run from writing fake applicants into production.
+const PRODUCTION_DB_SERVERS = ['pg-disfam-stg-e6bc0b'];
+
+const databaseHost = databaseUrl => {
+	try {
+		return new URL(databaseUrl).hostname.toLowerCase();
+	} catch {
+		return '';
+	}
+};
+
 const refuseEnvironment = ({ nodeEnv, databaseUrl }) => {
 	if (nodeEnv === 'production') return 'NODE_ENV=production: the staging seed never runs in production.';
 	if (!databaseUrl) return 'DATABASE_URL is not set.';
+	const host = databaseHost(databaseUrl);
+	if (!host) return 'DATABASE_URL is not a valid URL.';
+	const server = host.split('.')[0];
+	if (PRODUCTION_DB_SERVERS.includes(server)) {
+		return `DATABASE_URL names the production server ${server}: the staging seed never runs there.`;
+	}
 	return null;
 };
 

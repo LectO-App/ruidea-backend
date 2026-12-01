@@ -93,7 +93,7 @@ Sign-in uses OIDC, so the environment needs no password or secret:
 2. Add a federated credential with the subject `repo:LectO-App/ruidea-backend:environment:staging`.
 3. Give it `Contributor` on the staging resource group and `AcrPush` on the registry. Give it nothing on production.
 
-The variables have `STAGING_` names, so a missing one never falls back to a production repository variable. If any of them is missing, the job skips its deploy steps and passes.
+The variables have `STAGING_` names, so a missing one never falls back to a production repository variable. If any of them is missing, the job fails without deploying and names the missing ones.
 
 ### 6. Cloudflare Pages variable
 
