@@ -16,7 +16,7 @@ test('NODE_ENV=production refuses (there is no force for it)', () => {
 	assert.match(refuseEnvironment({ nodeEnv: 'production', databaseUrl: 'postgres://x' }), /NODE_ENV=production/);
 });
 
-test('the production database server refuses, in any case and with --force', () => {
+test('the production database server refuses, in any letter case (there is no force for it)', () => {
 	for (const url of [
 		'postgresql://u:p@pg-disfam-stg-e6bc0b.postgres.database.azure.com:5432/ruidea?sslmode=require',
 		'postgresql://u:p@PG-DISFAM-STG-E6BC0B.postgres.database.azure.com/ruidea',

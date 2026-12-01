@@ -2,7 +2,8 @@
 // counter, and prints the admin login to set on the staging container app (the admin is not
 // a database row: USER_ADMIN and CLAVE_HASHEADA_ADMIN). See docs/STAGING.md.
 // Usage: DATABASE_URL=<staging database> npm run db:seed:staging [-- --force]
-// Refuses with NODE_ENV=production, and when any table already has rows unless --force.
+// Refuses with NODE_ENV=production and on the production database server (no --force for either),
+// and when any table already has rows unless --force.
 require('dotenv/config');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
