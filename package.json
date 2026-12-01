@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "node --test",
     "db:migrate": "prisma migrate deploy",
+    "db:seed:staging": "node scripts/seed-staging.js",
     "copy:mongo": "node scripts/mongo-to-postgres.js",
     "push-prod": "bash scripts/deploy.sh"
   },
